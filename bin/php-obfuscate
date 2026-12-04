@@ -71,7 +71,13 @@ foreach ($argv as $arg) {
             echo $usage, "\n";
             exit(0);
         case $arg === '-V' || $arg === '--version':
-            echo "php-obfuscate 1.0.0\n";
+            $version = 'dev';
+            if (class_exists(\Composer\InstalledVersions::class)) {
+                $version = \Composer\InstalledVersions::getPrettyVersion('globus-studio/php-obfuscator')
+                    ?? \Composer\InstalledVersions::getRootPackage()['pretty_version']
+                    ?? 'dev';
+            }
+            echo "php-obfuscate $version\n";
             exit(0);
         case $arg === '--no-eval-wrap':
             $flags['wrapWithEval'] = false; break;

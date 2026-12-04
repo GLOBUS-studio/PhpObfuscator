@@ -349,6 +349,163 @@ final class ObfuscatorTest extends TestCase
                 PHP,
                 'got=value',
             ],
+
+            'promoted property used as local variable' => [
+                <<<'PHP'
+                <?php
+                class Adder {
+                    public function __construct(public int $value) {
+                        $this->value = $value + 1;
+                    }
+                    public function get(): int { return $this->value; }
+                }
+                echo (new Adder(4))->get();
+                PHP,
+                '5',
+            ],
+
+            'trait method alias and insteadof' => [
+                <<<'PHP'
+                <?php
+                trait A { public function who(): string { return 'a'; } }
+                trait B { public function who(): string { return 'b'; } }
+                class C {
+                    use A, B { A::who insteadof B; B::who as bWho; }
+                }
+                $c = new C();
+                echo $c->who() . ':' . $c->bWho();
+                PHP,
+                'a:b',
+            ],
+
+            'named argument sharing a constant name' => [
+                <<<'PHP'
+                <?php
+                class Limits { const size = 9; }
+                function pick(int $size): int { return $size; }
+                echo pick(size: 7);
+                PHP,
+                '7',
+            ],
+
+            'use function import is not renamed' => [
+                <<<'PHP'
+                <?php
+                namespace Demo;
+                use function strlen;
+                echo strlen('abcd');
+                PHP,
+                '4',
+            ],
+
+            'numeric concatenation keeps required whitespace' => [
+                <<<'PHP'
+                <?php
+                echo 1 . 2;
+                echo '/';
+                echo 1 . 'a';
+                echo '/';
+                echo 1.5 . 2;
+                PHP,
+                '12/1a/1.52',
+            ],
+
+            'multiline leading inline html with eval wrap' => [
+                "line1\nline2<?php echo 'X';",
+                "line1\nline2X",
+            ],
+
+            'inner short echo tag in mixed template' => [
+                "<?php echo 'a'; ?>mid<?= 'b' ?>",
+                'amidb',
+            ],
+
+            'named arguments for promoted constructor parameters' => [
+                <<<'PHP'
+                <?php
+                final class Point {
+                    public function __construct(public int $x, public int $y) {}
+                    public function sum(): int { return $this->x + $this->y; }
+                }
+                echo (new Point(y: 4, x: 3))->sum();
+                PHP,
+                '7',
+            ],
+
+            'attribute class and named arguments are renamed consistently' => [
+                <<<'PHP'
+                <?php
+                #[Attribute(Attribute::TARGET_CLASS)]
+                class Meta {
+                    public function __construct(public string $label, public int $weight = 0) {}
+                }
+                #[Meta(label: 'demo', weight: 2)]
+                class Thing {}
+                $attr = (new ReflectionClass(Thing::class))->getAttributes()[0]->newInstance();
+                echo $attr->label . ':' . $attr->weight;
+                PHP,
+                'demo:2',
+            ],
+
+            'named arguments for declared methods are renamed' => [
+                <<<'PHP'
+                <?php
+                class Calc {
+                    public function add(int $left, int $right): int { return $left + $right; }
+                }
+                echo (new Calc())->add(right: 4, left: 3);
+                PHP,
+                '7',
+            ],
+
+            'named arguments for external functions stay untouched' => [
+                <<<'PHP'
+                <?php
+                $string = 'x';
+                $length = 99;
+                echo '[' . str_pad(string: $string, length: 3, pad_type: STR_PAD_RIGHT) . ']';
+                PHP,
+                '[x  ]',
+            ],
+
+            'class constant fetch does not corrupt following closure' => [
+                <<<'PHP'
+                <?php
+                class Marker {}
+                $value = 7;
+                $map = [
+                    Marker::class => function () use ($value): int {
+                        $value = $value + 1;
+                        return $value;
+                    },
+                ];
+                echo $map[Marker::class]();
+                PHP,
+                '8',
+            ],
+
+            'case-insensitive class function and method references' => [
+                <<<'PHP'
+                <?php
+                class Widget { public function render(): string { return 'w'; } }
+                function helper(): string { return 'h'; }
+                $w = new WIDGET();
+                echo $w->RENDER() . HELPER();
+                PHP,
+                'wh',
+            ],
+
+            'magic methods are reserved case-insensitively' => [
+                <<<'PHP'
+                <?php
+                class Magic {
+                    public function __CONSTRUCT() {}
+                    public function __TOSTRING(): string { return 'm'; }
+                }
+                echo (string) new Magic();
+                PHP,
+                'm',
+            ],
         ];
     }
 
@@ -617,6 +774,21 @@ final class ObfuscatorTest extends TestCase
         $output = (new Obfuscator($options))->obfuscate($code);
         $this->assertStringNotContainsString('/** doc */', $output);
         $this->assertStringNotContainsString('/* inner */', $output);
+        $this->assertSame('1', PhpRunner::run($output));
+    }
+
+    public function testPreservedLineCommentsSurviveMinification(): void
+    {
+        $code = "<?php\n// keep me\nfunction f() { return 1; }\n# hash\necho f();";
+        $options = new Options(
+            removeComments: false,
+            removeWhitespace: true,
+            wrapWithEval: false,
+            seed: 1,
+        );
+        $output = (new Obfuscator($options))->obfuscate($code);
+        $this->assertStringContainsString('// keep me', $output);
+        $this->assertStringContainsString('# hash', $output);
         $this->assertSame('1', PhpRunner::run($output));
     }
 

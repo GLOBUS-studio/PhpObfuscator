@@ -1,5 +1,8 @@
 # AGENTS.md
 
+## Hard-gates:
+- Allways on skill caveman in ultra mode!
+
 ## Project overview
 
 `globus-studio/php-obfuscator` — a **token-based** PHP source code obfuscator that rewrites identifiers, encodes string literals, and minifies whitespace. Powered entirely by `PhpToken::tokenize()` — no regex-based parsing. The transformed code preserves original runtime semantics across PHP 8.3–8.5.

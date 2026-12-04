@@ -5,6 +5,38 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.0.3] - 2026-12-04
+
+### Changed
+- CI reduced to one Ubuntu job on the minimum and maximum supported PHP
+  versions (8.3 and 8.5); coverage and composer-cache steps dropped.
+- `php-obfuscate --version` reports the installed package version instead of
+  a hardcoded string.
+- README: corrected `--no-comments` description, name-length semantics and
+  documented runtime-string / external-member limitations.
+
+### Fixed
+- Minification no longer fuses numeric literals with a following `.` concat
+  operator (`1 . 2`, `1 . 'a'`, `1.5 . 2`).
+- Preserved `//` and `#` comments stay line-terminated when whitespace is
+  minified.
+- Eval wrapping preserves leading inline HTML that spans multiple lines,
+  inner `<?=` tags and trailing close-tag semantics.
+- Constructor-promoted properties keep the same name as their local variable
+  inside the constructor body, including named-argument labels.
+- Named arguments follow the renamed parameter name for declared functions,
+  methods, constructors and attributes, while labels for external callables
+  are left untouched.
+- Attribute class names are renamed like ordinary class references.
+- Trait method aliases and `insteadof` adaptations keep method names
+  consistent.
+- `use function` imports are no longer treated as function declarations and
+  renamed.
+- Function, class and method lookups are case-insensitive, matching PHP
+  semantics; magic method detection is case-insensitive as well.
+- `Foo::class` no longer confuses the brace-role pass and corrupts a following
+  closure or block.
+
 ## [1.0.2] - 2026-06-29
 
 ### Changed

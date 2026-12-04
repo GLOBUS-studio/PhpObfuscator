@@ -11,7 +11,8 @@ literals and minifies whitespace, all driven by PHP's own tokenizer rather than
 brittle regular expressions, so the transformed code keeps its original
 runtime semantics on every supported PHP version.
 
-The obfuscator is fully tested on PHP 8.3, 8.4 and 8.5 in CI.
+The obfuscator is tested in CI on the minimum and maximum supported PHP
+versions (8.3 and 8.5).
 
 ## Why another obfuscator?
 
@@ -108,8 +109,8 @@ $map = $obfuscator->getNameMap();
 | `removeComments`      |  `true` | Strip `//`, `#` and `/* ... */` comments.                                        |
 | `removeWhitespace`    |  `true` | Minify whitespace.                                                                |
 | `wrapWithEval`        |  `true` | Wrap the final payload in `<?php eval(base64_decode('...'));`.                   |
-| `minNameLength`       |     `6` | Minimum length of generated identifiers.                                          |
-| `maxNameLength`       |    `12` | Maximum length of generated identifiers.                                          |
+| `minNameLength`       |     `6` | Minimum length of the random part of a generated identifier (prefix excluded).   |
+| `maxNameLength`       |    `12` | Maximum length of the random part of a generated identifier (prefix excluded).   |
 | `seed`                |  `null` | Optional PRNG seed for deterministic, reproducible output.                        |
 
 ```php
@@ -153,7 +154,7 @@ Options:
   --no-eval-wrap         Do not wrap output in eval(base64_decode(...))
   --no-strings           Skip string literal Base64 encoding
   --no-minify            Preserve original whitespace
-  --no-comments          Strip comments only (default removes them)
+  --no-comments          Keep comments (default strips them)
   --keep-variables       Do not rename variables
   --keep-functions       Do not rename functions
   --keep-classes         Do not rename classes
@@ -192,6 +193,20 @@ vendor/bin/php-obfuscate --keep-classes --seed=1 src/Service.php
   `T_NAME_FULLY_QUALIFIED` tokens are not rewritten. If you need to obfuscate
   namespaced classes, the obfuscator must be applied to a single-namespace
   file at a time.
+- Symbols referred to by runtime-only strings cannot be followed: variable
+  functions (`$fn = 'name'; $fn()`), string/array callables passed to
+  `call_user_func()`, `compact()` / `extract()` variable names, and dynamic
+  member access (`$obj->$name`). Apply the obfuscator to code that does not
+  build symbol names at runtime.
+- Member accesses are renamed by bare name across the whole input. A declared
+  property or method therefore also renames a same-named member on an external
+  object (for example a `stdClass` returned by `json_decode()`), and overriding
+  a method inherited from a non-obfuscated class breaks. Use
+  `obfuscateProperties: false` / `obfuscateMethods: false` for such code.
+- Named arguments are matched to renamed parameters only when the call target
+  is a function, method, constructor or attribute declared in the same input.
+  Labels for external callables are left untouched (safe), but named arguments
+  passed to closures or dynamic callables cannot be matched and will break.
 - The obfuscator works at the source level. It is a deterrent that raises
   the cost of casual reverse engineering, not a cryptographic protection.
   Anyone able to run your code can trivially recover the runtime behaviour.
@@ -203,7 +218,7 @@ composer install
 vendor/bin/phpunit
 ```
 
-The bundled CI workflow runs the test suite on Ubuntu against PHP 8.3 - 8.5.
+The bundled CI workflow runs the test suite on Ubuntu against PHP 8.3 and 8.5.
 
 ## License
 

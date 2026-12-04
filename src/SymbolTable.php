@@ -26,6 +26,15 @@ final class SymbolTable
         self::KIND_CONSTANT,
     ];
 
+    /**
+     * PHP resolves function, class and method names case-insensitively.
+     */
+    private const CASE_INSENSITIVE_KINDS = [
+        self::KIND_FUNCTION => true,
+        self::KIND_CLASS    => true,
+        self::KIND_METHOD   => true,
+    ];
+
     /** @var array<string, array<string, string|null>> */
     private array $map;
 
@@ -42,7 +51,7 @@ final class SymbolTable
         }
     }
 
-    public function setRename(string $kind, string $name, string $newName): void
+    public function setRename(string $kind, string $name, ?string $newName): void
     {
         $this->assertKind($kind);
         $this->map[$kind][$name] = $newName;
@@ -51,7 +60,18 @@ final class SymbolTable
     public function rename(string $kind, string $name): ?string
     {
         $this->assertKind($kind);
-        return $this->map[$kind][$name] ?? null;
+        if (array_key_exists($name, $this->map[$kind])) {
+            return $this->map[$kind][$name];
+        }
+        if (isset(self::CASE_INSENSITIVE_KINDS[$kind])) {
+            $lower = strtolower($name);
+            foreach ($this->map[$kind] as $declared => $rename) {
+                if (strtolower($declared) === $lower) {
+                    return $rename;
+                }
+            }
+        }
+        return null;
     }
 
     public function isDeclared(string $kind, string $name): bool
